@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HBL PSL 2026 – Match Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Mulish:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --green:  #00e676;
+    --gold:   #ffc107;
+    --red:    #ff3d00;
+    --bg:     #060d14;
+    --card:   #0d1b2a;
+    --border: #1a3048;
+    --text:   #c8daea;
+    --muted:  #5a7a94;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Mulish', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* --- animated star field --- */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,.25) 0%, transparent 100%),
+      radial-gradient(1px 1px at 40% 60%, rgba(255,255,255,.15) 0%, transparent 100%),
+      radial-gradient(1px 1px at 70% 30%, rgba(255,255,255,.2)  0%, transparent 100%),
+      radial-gradient(1px 1px at 90% 80%, rgba(255,255,255,.18) 0%, transparent 100%),
+      radial-gradient(1px 1px at 25% 85%, rgba(255,255,255,.12) 0%, transparent 100%),
+      radial-gradient(1px 1px at 55% 10%, rgba(255,255,255,.22) 0%, transparent 100%);
+    pointer-events: none; z-index: 0;
+  }
+
+  /* cricket pitch diagonal accent */
+  body::after {
+    content: '';
+    position: fixed;
+    top: -30%; right: -10%;
+    width: 55vw; height: 140vh;
+    background: linear-gradient(135deg, rgba(0,230,118,.03) 0%, transparent 60%);
+    transform: skewX(-15deg);
+    pointer-events: none; z-index: 0;
+  }
+
+  .wrapper { position: relative; z-index: 1; max-width: 860px; margin: 0 auto; padding: 32px 20px 60px; }
+
+  /* ---- HEADER ---- */
+  header { text-align: center; margin-bottom: 40px; }
+
+  .psl-badge {
+    display: inline-block;
+    background: linear-gradient(135deg, #00c853, #00e676);
+    color: #000;
+    font-family: 'Bebas Neue', cursive;
+    font-size: .72rem;
+    letter-spacing: 3px;
+    padding: 4px 14px;
+    border-radius: 3px;
+    margin-bottom: 14px;
+    text-transform: uppercase;
+  }
+
+  h1 {
+    font-family: 'Bebas Neue', cursive;
+    font-size: clamp(2.6rem, 8vw, 5rem);
+    letter-spacing: 4px;
+    line-height: 1;
+    color: #fff;
+    text-shadow: 0 0 40px rgba(0,230,118,.3);
+  }
+  h1 span { color: var(--green); }
+
+  .subtitle {
+    margin-top: 8px;
+    font-size: .82rem;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  /* ---- LIVE CLOCK ---- */
+  .clock-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    margin: 18px 0 32px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 22px;
+    font-size: .82rem;
+    color: var(--muted);
+  }
+  .clock-bar .time-display {
+    font-family: 'Bebas Neue', cursive;
+    font-size: 1.5rem;
+    letter-spacing: 3px;
+    color: var(--green);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.7)} }
+
+  /* ---- SPOTLIGHT (NEXT / LIVE MATCH) ---- */
+  .spotlight {
+    border-radius: 18px;
+    padding: 28px 26px;
+    margin-bottom: 32px;
+    position: relative;
+    overflow: hidden;
+    border: 1px solid;
+    animation: slideDown .55s cubic-bezier(.23,1,.32,1) both;
+  }
+  @keyframes slideDown { from{opacity:0;transform:translateY(-18px)} to{opacity:1;transform:translateY(0)} }
+
+  .spotlight.live {
+    background: linear-gradient(135deg, #0d2a1a, #0a1f14);
+    border-color: var(--green);
+    box-shadow: 0 0 40px rgba(0,230,118,.12), inset 0 0 30px rgba(0,230,118,.04);
+  }
+  .spotlight.upcoming {
+    background: linear-gradient(135deg, #0d1e2a, #091724);
+    border-color: var(--gold);
+    box-shadow: 0 0 40px rgba(255,193,7,.08), inset 0 0 30px rgba(255,193,7,.03);
+  }
+  .spotlight.ended {
+    background: linear-gradient(135deg, #1a0d0d, #140909);
+    border-color: var(--muted);
+    box-shadow: none;
+    opacity: .75;
+  }
+
+  .spotlight-label {
+    font-size: .7rem;
+    letter-spacing: 3px;
+    font-weight: 700;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+  .live .spotlight-label   { color: var(--green); }
+  .upcoming .spotlight-label{ color: var(--gold); }
+  .ended .spotlight-label   { color: var(--muted); }
+
+  .teams-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .team-name {
+    font-family: 'Bebas Neue', cursive;
+    font-size: clamp(1.4rem, 5vw, 2.2rem);
+    letter-spacing: 2px;
+    color: #fff;
+    flex: 1;
+  }
+  .team-name.right { text-align: right; }
+  .vs-badge {
+    font-family: 'Bebas Neue', cursive;
+    font-size: 1rem;
+    letter-spacing: 2px;
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.1);
+    padding: 6px 14px;
+    border-radius: 8px;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  .match-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 18px;
+    font-size: .8rem;
+  }
+  .meta-pill {
+    background: rgba(255,255,255,.05);
+    border: 1px solid rgba(255,255,255,.08);
+    border-radius: 20px;
+    padding: 5px 14px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .meta-pill svg { flex-shrink: 0; }
+
+  .countdown-block { margin-top: 20px; }
+  .countdown-label { font-size: .7rem; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; margin-bottom: 8px; }
+  .countdown-digits { display: flex; gap: 10px; flex-wrap: wrap; }
+  .cd-unit { text-align: center; }
+  .cd-num {
+    font-family: 'Bebas Neue', cursive;
+    font-size: 2.2rem;
+    letter-spacing: 2px;
+    color: var(--gold);
+    display: block;
+    line-height: 1;
+  }
+  .cd-lbl { font-size: .65rem; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; }
+  .cd-sep { font-family: 'Bebas Neue', cursive; font-size: 2rem; color: var(--muted); align-self: center; margin-top: -6px; }
+
+  /* LIVE INDICATOR */
+  .live-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: rgba(0,230,118,.15);
+    border: 1px solid rgba(0,230,118,.3);
+    border-radius: 20px;
+    padding: 6px 16px;
+    font-size: .78rem;
+    font-weight: 700;
+    color: var(--green);
+    margin-top: 18px;
+    letter-spacing: 1px;
+    animation: blink .9s ease-in-out infinite;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.5} }
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+
+  /* ---- SCHEDULE LIST ---- */
+  .section-title {
+    font-family: 'Bebas Neue', cursive;
+    font-size: 1.4rem;
+    letter-spacing: 3px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+    margin-bottom: 16px;
+    text-transform: uppercase;
+  }
+
+  .month-group { margin-bottom: 30px; }
+  .month-label {
+    font-family: 'Bebas Neue', cursive;
+    font-size: 1rem;
+    letter-spacing: 4px;
+    color: var(--muted);
+    margin-bottom: 10px;
+    text-transform: uppercase;
+  }
+
+  .match-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 16px;
+    border-radius: 10px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    margin-bottom: 7px;
+    cursor: default;
+    transition: background .2s, border-color .2s, transform .15s;
+    animation: fadeIn .4s ease both;
+  }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+  .match-row:hover { background: #112030; border-color: #2a4a66; transform: translateX(3px); }
+  .match-row.is-live   { border-color: var(--green); background: #0a1f14; }
+  .match-row.is-past   { opacity: .45; }
+  .match-row.is-next   { border-color: var(--gold); background: #1a160a; }
+  .match-row.is-sultans {
+    border: 2px solid #00e676 !important;
+    background: linear-gradient(100deg, rgba(0,230,118,.18) 0%, rgba(0,230,118,.06) 40%, #0d1b2a 100%) !important;
+    box-shadow: 0 0 16px rgba(0,230,118,.15), inset 0 0 20px rgba(0,230,118,.05);
+  }
+  .match-row.is-sultans .sultans-name {
+    color: #00e676;
+    font-weight: 800;
+    text-shadow: 0 0 10px rgba(0,230,118,.5);
+  }
+  .match-row.is-sultans:hover {
+    background: linear-gradient(100deg, rgba(0,230,118,.26) 0%, rgba(0,230,118,.1) 50%, #112030 100%) !important;
+    transform: translateX(4px);
+  }
+  .match-row.is-past.is-sultans { opacity: .6 !important; }
+  .badge-sultans {
+    font-size: .6rem; letter-spacing: 1.5px; font-weight: 800; text-transform: uppercase;
+    padding: 3px 10px; border-radius: 4px; white-space: nowrap; flex-shrink: 0;
+    background: rgba(0,230,118,.25); color: #00e676; border: 1px solid rgba(0,230,118,.6);
+    text-shadow: 0 0 8px rgba(0,230,118,.4);
+  }
+
+  .match-date-col { min-width: 72px; font-size: .72rem; color: var(--muted); line-height: 1.4; }
+  .match-date-col .day { font-weight: 700; color: var(--text); font-size: .8rem; }
+  .match-teams-col { flex: 1; font-size: .88rem; font-weight: 600; color: #fff; }
+  .match-teams-col .vs { color: var(--muted); font-weight: 300; margin: 0 5px; font-size: .8rem; }
+  .match-time-col { font-size: .78rem; color: var(--muted); text-align: right; white-space: nowrap; }
+  .match-venue-col { font-size: .7rem; color: var(--muted); text-align: right; display: none; }
+  @media(min-width:600px){ .match-venue-col{ display: block; } }
+
+  .badge {
+    font-size: .6rem; letter-spacing: 1.5px; font-weight: 700; text-transform: uppercase;
+    padding: 3px 8px; border-radius: 4px; white-space: nowrap; flex-shrink: 0;
+  }
+  .badge-live     { background: rgba(0,230,118,.2); color: var(--green); border: 1px solid rgba(0,230,118,.4); }
+  .badge-next     { background: rgba(255,193,7,.15); color: var(--gold); border: 1px solid rgba(255,193,7,.35); }
+  .badge-past     { background: rgba(90,122,148,.1); color: var(--muted); border: 1px solid var(--border); }
+  .badge-playoff  { background: rgba(255,61,0,.15); color: #ff7043; border: 1px solid rgba(255,61,0,.3); }
+
+  /* ---- LIVE SCORE PANEL ---- */
+  .live-score-panel {
+    border-radius: 18px;
+    padding: 22px 22px 18px;
+    margin-bottom: 32px;
+    background: linear-gradient(135deg, #071a10, #0a2418);
+    border: 1.5px solid var(--green);
+    box-shadow: 0 0 30px rgba(0,230,118,.1), inset 0 0 30px rgba(0,230,118,.03);
+    animation: slideDown .55s cubic-bezier(.23,1,.32,1) both;
+  }
+  .live-score-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .live-score-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'Bebas Neue', cursive;
+    font-size: 1.1rem;
+    letter-spacing: 3px;
+    color: var(--green);
+  }
+  .live-pulse {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    animation: pulse 1s ease-in-out infinite;
+    flex-shrink: 0;
+  }
+  .refresh-btn {
+    background: rgba(0,230,118,.12);
+    border: 1px solid rgba(0,230,118,.35);
+    color: var(--green);
+    font-family: 'Mulish', sans-serif;
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    padding: 7px 16px;
+    border-radius: 20px;
+    cursor: pointer;
+    transition: background .2s, transform .1s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .refresh-btn:hover { background: rgba(0,230,118,.22); transform: scale(1.04); }
+  .refresh-btn:active { transform: scale(.97); }
+  .refresh-btn.loading { opacity: .6; pointer-events: none; }
+  .refresh-icon { display: inline-block; transition: transform .4s; }
+  .refresh-btn.loading .refresh-icon { animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .score-content {
+    font-size: .88rem;
+    line-height: 1.8;
+    color: var(--text);
+  }
+  .score-content .score-line {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(255,255,255,.05);
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .score-content .score-line:last-child { border-bottom: none; }
+  .score-team { font-weight: 700; color: #fff; font-size: .9rem; }
+  .score-team.ms-team { color: var(--green); text-shadow: 0 0 8px rgba(0,230,118,.4); }
+  .score-runs { font-family: 'Bebas Neue', cursive; font-size: 1.4rem; letter-spacing: 2px; color: var(--gold); }
+  .score-overs { font-size: .75rem; color: var(--muted); margin-left: 6px; }
+  .score-status-text {
+    margin-top: 12px;
+    padding: 10px 14px;
+    background: rgba(0,230,118,.07);
+    border-left: 3px solid var(--green);
+    border-radius: 0 8px 8px 0;
+    font-size: .82rem;
+    color: var(--text);
+    font-style: italic;
+  }
+  .score-error {
+    color: var(--muted);
+    font-size: .84rem;
+    text-align: center;
+    padding: 14px 0;
+  }
+  .score-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 16px 0;
+    color: var(--muted);
+    font-size: .84rem;
+  }
+  .score-loading-dots span {
+    display: inline-block;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    animation: dotBounce 1.2s ease-in-out infinite;
+  }
+  .score-loading-dots span:nth-child(2) { animation-delay: .2s; }
+  .score-loading-dots span:nth-child(3) { animation-delay: .4s; }
+  @keyframes dotBounce { 0%,80%,100%{transform:scale(.6);opacity:.4} 40%{transform:scale(1);opacity:1} }
+  .score-timestamp { font-size: .68rem; color: var(--muted); margin-top: 10px; text-align: right; letter-spacing: 1px; }
+  .score-raw-text { white-space: pre-wrap; font-size: .84rem; line-height: 1.7; color: var(--text); }
+
+  /* footer */
+  footer { text-align: center; margin-top: 40px; font-size: .72rem; color: var(--muted); letter-spacing: 1px; }
+  footer a { color: var(--green); text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <header>
+    <div class="psl-badge">HBL PSL Season 11</div>
+    <h1>Pakistan <span>Super</span> League</h1>
+    <p class="subtitle">2026 · 8 Teams · 44 Matches · March 26 – May 3</p>
+  </header>
+
+  <!-- Clock Bar -->
+  <div class="clock-bar">
+    <div class="dot"></div>
+    <span id="date-display"></span>
+    <span class="time-display" id="time-display"></span>
+    <span id="tz-display"></span>
+  </div>
+
+  <!-- Spotlight Card -->
+  <div class="spotlight upcoming" id="spotlight">
+    <div class="spotlight-label" id="spotlight-label">Loading…</div>
+    <div class="teams-row">
+      <div class="team-name" id="team-a">–</div>
+      <div class="vs-badge">VS</div>
+      <div class="team-name right" id="team-b">–</div>
+    </div>
+    <div class="match-meta" id="match-meta"></div>
+    <div id="countdown-area"></div>
+  </div>
+
+  <!-- AI Live Score Panel -->
+  <div class="live-score-panel" id="live-score-panel" style="display:none">
+    <div class="live-score-header">
+      <div class="live-score-title">
+        <div class="live-pulse"></div>
+        🤖 AI Live Score
+      </div>
+      <button class="refresh-btn" id="refresh-btn" onclick="fetchLiveScore(true)">
+        <span class="refresh-icon" id="refresh-icon">↻</span> Refresh
+      </button>
+    </div>
+    <div class="score-content" id="score-content">
+      <div class="score-loading">
+        <div class="score-loading-dots"><span></span><span></span><span></span></div>
+        Fetching live score…
+      </div>
+    </div>
+    <div style="margin-top:12px;text-align:right">
+      <a href="https://www.espncricinfo.com/series/pakistan-super-league-2026-1515734" target="_blank" style="font-size:.72rem;color:var(--muted);text-decoration:none;letter-spacing:1px">
+        🔗 Full scorecard on ESPNcricinfo ↗
+      </a>
+    </div>
+  </div>
+
+  <!-- Full Schedule -->
+  <div class="section-title">Full Schedule</div>
+  <div id="schedule-list"></div>
+
+  <footer>
+    Schedule sourced from ESPNcricinfo &amp; PCB official data ·
+    <a href="https://www.espncricinfo.com/series/pakistan-super-league-2026-1515734" target="_blank">ESPNcricinfo</a>
+  </footer>
+
+</div>
+
+<script>
+// ==============================
+//  PSL 2026 Match Data
+//  Times stored as PKT (UTC+5)
+//  We convert to UTC ms for comparison
+// ==============================
+
+function pktToUTC(dateStr, hourPKT, minPKT) {
+  // dateStr = "YYYY-MM-DD", PKT = UTC+5
+  const [y,m,d] = dateStr.split('-').map(Number);
+  return Date.UTC(y, m-1, d, hourPKT - 5, minPKT); // subtract 5h to get UTC
+}
+
+const TEAMS = {
+  LQ:  'Lahore Qalandars',
+  HHK: 'Hyderabad Kingsmen',
+  QG:  'Quetta Gladiators',
+  KK:  'Karachi Kings',
+  PZ:  'Peshawar Zalmi',
+  RWP: 'Rawalpindi Pindiz',
+  MS:  'Multan Sultans',
+  IU:  'Islamabad United',
+};
+
+// Each match: [id, dateStr, hourPKT, minPKT, teamA, teamB, venue, type]
+// type: 'group' | 'qualifier' | 'eliminator1' | 'eliminator2' | 'final'
+const RAW = [
+  // MARCH
+  [1,  '2026-03-26', 19, 0,  'LQ',  'HHK', 'Lahore',   'group'],
+  [2,  '2026-03-27', 19, 0,  'QG',  'KK',  'Lahore',   'group'],
+  [3,  '2026-03-28', 14, 30, 'PZ',  'RWP', 'Lahore',   'group'],
+  [4,  '2026-03-28', 19, 0,  'MS',  'IU',  'Lahore',   'group'],
+  [5,  '2026-03-29', 14, 30, 'QG',  'HHK', 'Lahore',   'group'],
+  [6,  '2026-03-29', 19, 0,  'LQ',  'KK',  'Lahore',   'group'],
+  [7,  '2026-03-31', 19, 0,  'IU',  'PZ',  'Karachi',  'group'],
+  // APRIL
+  [8,  '2026-04-01', 19, 0,  'MS',  'HHK', 'Karachi',  'group'],
+  [9,  '2026-04-02', 14, 30, 'QG',  'IU',  'Karachi',  'group'],
+  [10, '2026-04-02', 19, 0,  'RWP', 'KK',  'Karachi',  'group'],
+  [11, '2026-04-03', 19, 0,  'LQ',  'MS',  'Karachi',  'group'],
+  [12, '2026-04-04', 19, 0,  'RWP', 'IU',  'Karachi',  'group'],
+  [13, '2026-04-05', 19, 0,  'QG',  'MS',  'Karachi',  'group'],
+  [14, '2026-04-06', 19, 0,  'MS',  'RWP', 'Karachi',  'group'],
+  [15, '2026-04-08', 19, 0,  'HHK', 'PZ',  'Lahore',   'group'],
+  [16, '2026-04-09', 14, 30, 'LQ',  'IU',  'Karachi',  'group'],
+  [17, '2026-04-09', 19, 0,  'KK',  'PZ',  'Karachi',  'group'],
+  [18, '2026-04-10', 19, 0,  'QG',  'RWP', 'Lahore',   'group'],
+  [19, '2026-04-11', 14, 30, 'PZ',  'LQ',  'Lahore',   'group'],
+  [20, '2026-04-11', 19, 0,  'KK',  'HHK', 'Lahore',   'group'],
+  [21, '2026-04-12', 19, 0,  'HHK', 'IU',  'Lahore',   'group'],
+  [22, '2026-04-13', 19, 0,  'PZ',  'MS',  'Lahore',   'group'],
+  [23, '2026-04-15', 19, 0,  'PZ',  'QG',  'Karachi',  'group'],
+  [24, '2026-04-16', 14, 30, 'HHK', 'RWP', 'Karachi',  'group'],
+  [25, '2026-04-16', 19, 0,  'KK',  'IU',  'Karachi',  'group'],
+  [26, '2026-04-17', 19, 0,  'LQ',  'QG',  'Karachi',  'group'],
+  [27, '2026-04-18', 19, 0,  'LQ',  'RWP', 'Karachi',  'group'],
+  [28, '2026-04-19', 14, 30, 'KK',  'MS',  'Lahore',   'group'],
+  [29, '2026-04-19', 19, 0,  'PZ',  'QG',  'Lahore',   'group'],
+  [30, '2026-04-21', 14, 30, 'LQ',  'QG',  'Lahore',   'group'],
+  [31, '2026-04-21', 19, 0,  'RWP', 'MS',  'Lahore',   'group'],
+  [32, '2026-04-22', 14, 30, 'KK',  'PZ',  'Lahore',   'group'],
+  [33, '2026-04-22', 19, 0,  'HHK', 'MS',  'Lahore',   'group'],
+  [34, '2026-04-23', 14, 30, 'RWP', 'IU',  'Karachi',  'group'],
+  [35, '2026-04-23', 19, 0,  'LQ',  'KK',  'Karachi',  'group'],
+  [36, '2026-04-24', 19, 0,  'HHK', 'IU',  'Karachi',  'group'],
+  [37, '2026-04-25', 14, 30, 'QG',  'KK',  'Karachi',  'group'],
+  [38, '2026-04-25', 19, 0,  'LQ',  'PZ',  'Karachi',  'group'],
+  [39, '2026-04-26', 14, 30, 'HHK', 'RWP', 'Lahore',   'group'],
+  [40, '2026-04-26', 19, 0,  'IU',  'MS',  'Lahore',   'group'],
+  // PLAYOFFS
+  [41, '2026-04-28', 19, 0,  'Q1',  'Q2',  'Karachi',  'qualifier'],
+  [42, '2026-04-29', 19, 0,  'Q3',  'Q4',  'Lahore',   'eliminator1'],
+  [43, '2026-05-01', 19, 0,  'W42', 'L41', 'Lahore',   'eliminator2'],
+  [44, '2026-05-03', 19, 0,  'W41', 'W43', 'Lahore',   'final'],
+  
